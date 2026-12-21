@@ -23,6 +23,7 @@ html, body {
 #app { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; }
 
 #screen {
+  position: absolute; inset: 0; width: 100%; height: 100%;
   image-rendering: pixelated;
   image-rendering: crisp-edges;
   display: block;
@@ -142,3 +143,6 @@ button { font-family: inherit; cursor: pointer; }
 @media (orientation: portrait) and (max-width: 900px) {
   #rotate { display: flex; }
 }
+
+.help { margin: 0; font-size: 9px; line-height: 1.9; max-width: min(560px, 92%); text-align: left; }
+.help b { color: #ffd23a; font-weight: normal; }

@@ -3,7 +3,8 @@ import { TEAMS, teamById, randomOpponent } from './data/teams.js';
 import { Match, HUMAN_TEAM } from './game/match.js';
 import { Renderer, preloadCourts } from './render/render.js';
 import { Input } from './input/input.js';
-import { VIEW_W, VIEW_H } from './physics/court.js';
+import { Sound } from './audio/audio.js';
+import { Feedback } from './feedback.js';
 
 const STEP = 1 / 60;
 const $ = (id) => document.getElementById(id);
@@ -18,6 +19,9 @@ const input = new Input({
   stickKnob: $('stick-knob'),
   buttons: { shoot: $('btn-shoot'), pass: $('btn-pass'), jump: $('btn-jump') },
 });
+
+const sound = new Sound();
+const feedback = new Feedback(sound, renderer);
 
 const state = {
   screen: 'home',
@@ -97,7 +101,32 @@ function pickTeam(id) {
   }
 }
 
+/** Plein écran et orientation paysage, quand le navigateur le permet (Android, ordinateur). */
+function goFullscreen() {
+  const el = document.documentElement;
+  if (document.fullscreenElement || isInstalled()) return;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) return;
+  try {
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && p.then) {
+      p.then(() => screen.orientation?.lock?.('landscape').catch(() => {})).catch(() => {});
+    }
+  } catch {
+    // refusé : on reste dans la page
+  }
+}
+
+function isInstalled() {
+  return window.matchMedia('(display-mode: fullscreen)').matches
+    || window.matchMedia('(display-mode: standalone)').matches
+    || navigator.standalone === true;
+}
+
 function startMatch() {
+  goFullscreen();
+  sound.unlock();
+  sound.startAmbience();
   state.match = new Match({ home: state.home, away: state.away, level: state.level });
   state.paused = false;
   show('match');
@@ -149,7 +178,51 @@ function showEnd() {
 
 // ───────────── boutons des écrans ─────────────
 
-$('go-play').addEventListener('click', () => openTeamScreen(false));
+$('go-play').addEventListener('click', () => {
+  goFullscreen();
+  openTeamScreen(false);
+});
+
+function refreshSoundLabels() {
+  const label = `Son : ${sound.enabled ? 'oui' : 'non'}`;
+  $('go-sound').textContent = label;
+  $('pause-sound').textContent = label;
+}
+for (const id of ['go-sound', 'pause-sound']) {
+  $(id).addEventListener('click', () => {
+    sound.unlock();
+    sound.setEnabled(!sound.enabled);
+    refreshSoundLabels();
+  });
+}
+refreshSoundLabels();
+
+// installation sur l'écran d'accueil
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  installPrompt = e;
+});
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+$('go-install').hidden = isInstalled();
+$('go-install').addEventListener('click', async () => {
+  if (installPrompt) {
+    installPrompt.prompt();
+    await installPrompt.userChoice.catch(() => null);
+    installPrompt = null;
+    return;
+  }
+  $('install-text').innerHTML = isIOS
+    ? "Sur iPhone, dans <b>Safari</b> : touche le bouton <b>Partager</b> (le carré avec une flèche), puis <b>Sur l'écran d'accueil</b>, puis <b>Ajouter</b>. Lance ensuite le jeu depuis sa nouvelle icône : il s'ouvre en plein écran, sans barre du navigateur."
+    : "Dans <b>Chrome</b> : touche le menu <b>⋮</b> en haut à droite, puis <b>Ajouter à l'écran d'accueil</b> (ou <b>Installer l'application</b>). Lance ensuite le jeu depuis sa nouvelle icône : il s'ouvre en plein écran.";
+  show('install');
+});
+$('install-close').addEventListener('click', () => show('home'));
+document.addEventListener('pointerdown', () => sound.unlock(), { capture: true });
+
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 $('team-back').addEventListener('click', () => (state.pickingOpponent ? openTeamScreen(false) : show('home')));
 $('team-random').addEventListener('click', () => {
   state.away = randomOpponent(state.home.id);
@@ -188,9 +261,8 @@ document.addEventListener('contextmenu', (e) => e.preventDefault());
 function resize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const scale = Math.min(w / VIEW_W, h / VIEW_H);
-  canvas.style.width = `${Math.floor(VIEW_W * scale)}px`;
-  canvas.style.height = `${Math.floor(VIEW_H * scale)}px`;
+  const dpr = Math.min(window.devicePixelRatio || 1, 3);
+  renderer.resize(w / h, Math.min(1080, Math.max(540, h * dpr)));
 }
 window.addEventListener('resize', resize);
 window.addEventListener('orientationchange', () => setTimeout(resize, 200));
@@ -219,17 +291,19 @@ function frame(now) {
     drawIdle(now);
     return;
   }
+  const dt = Math.min(0.1, (now - last) / 1000);
   if (state.screen === 'match' && !state.paused) {
-    acc += Math.min(0.25, (now - last) / 1000);
+    acc += Math.min(0.25, (now - last) / 1000) * feedback.timeScale;
     while (acc >= STEP) {
       m.update(STEP, input.consume());
       acc -= STEP;
     }
+    feedback.handle(m, dt);
     updateButtons(m);
     if (m.mode === 'over' && m.overTimer > 2.2) showEnd();
   }
   last = now;
-  renderer.draw(m, { showArrow: true });
+  renderer.draw(m, { showArrow: true }, dt);
 }
 
 // derrière les menus, on fait tourner un petit match entre ordinateurs
@@ -246,7 +320,8 @@ function drawIdle(now) {
     demo.update(STEP);
     acc -= STEP;
   }
-  renderer.draw(demo, { showArrow: false });
+  demo.events.length = 0;
+  renderer.draw(demo, { showArrow: false }, dt);
 }
 
 preloadCourts();

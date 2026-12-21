@@ -5,9 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a1020">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Basket Bassin">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Basket du Bassin</title>
 <link rel="preload" href="assets/fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/icons/icon-32.png">
+<link rel="apple-touch-icon" href="assets/icons/icon-180.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,6 +35,10 @@
     <h1>Basket<br>du Bassin</h1>
     <p class="sub">2 contre 2 sur les pontons</p>
     <button class="big" id="go-play" type="button">JOUER</button>
+    <div class="row">
+      <button class="small" id="go-sound" type="button">Son : oui</button>
+      <button class="small" id="go-install" type="button">Installer</button>
+    </div>
     <p class="hint">Clavier : flèches, X tir, C passe/contre, Espace saut</p>
   </section>
 
@@ -56,6 +65,7 @@
     <h2>Pause</h2>
     <button class="big" id="pause-resume" type="button">Reprendre</button>
     <div class="row">
+      <button class="small" id="pause-sound" type="button">Son : oui</button>
       <button class="small" id="pause-restart" type="button">Recommencer</button>
       <button class="small" id="pause-quit" type="button">Quitter</button>
     </div>
@@ -70,6 +80,12 @@
       <button class="small" id="end-again" type="button">Rejouer</button>
       <button class="small" id="end-teams" type="button">Changer d'équipe</button>
     </div>
+  </section>
+
+  <section class="screen overlay" id="screen-install" hidden>
+    <h2>Installer le jeu</h2>
+    <p class="help" id="install-text"></p>
+    <button class="small" id="install-close" type="button">Fermer</button>
   </section>
 
   <div id="rotate"><div>↻<br>Tourne ton téléphone<br>à l'horizontale</div></div>

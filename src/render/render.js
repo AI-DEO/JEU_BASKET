@@ -38,11 +38,21 @@ function seeded(seed) {
 
 export class Renderer {
   constructor(canvas) {
+    // trois couches : le monde (480 × 270), l'interface (même hauteur, largeur selon l'écran),
+    // et l'image finale, qui remplit tout l'écran du téléphone
     this.canvas = canvas;
-    canvas.width = VIEW_W;
-    canvas.height = VIEW_H;
-    this.ctx = canvas.getContext('2d');
+    this.octx = canvas.getContext('2d');
+    this.world = document.createElement('canvas');
+    this.world.width = VIEW_W;
+    this.world.height = VIEW_H;
+    this.ctx = this.world.getContext('2d');
     this.ctx.imageSmoothingEnabled = false;
+    this.hud = document.createElement('canvas');
+    this.hctx = this.hud.getContext('2d');
+    this.hudW = VIEW_W;
+    this.cam = { x: 240, y: 160, zoom: 1.3 };
+    this.phrase = null;
+    this.resize(16 / 9, 810);
     this.bg = null;
     this.bgKey = null;
     this.popups = [];
@@ -50,6 +60,56 @@ export class Renderer {
     this.netWobble = 0;
     this.shake = 0;
     this.flash = 0;
+  }
+
+  /** Adapte l'image au format de l'écran (plus de bandes noires). */
+  resize(aspect, outH) {
+    this.aspect = Math.max(1.3, Math.min(2.4, aspect));
+    this.canvas.height = Math.round(outH);
+    this.canvas.width = Math.round(outH * this.aspect);
+    this.hudW = Math.round(VIEW_H * this.aspect);
+    this.hud.width = this.hudW;
+    this.hud.height = VIEW_H;
+    this.octx.imageSmoothingEnabled = false;
+  }
+
+  say(text) {
+    this.phrase = { text, t: 2.6 };
+  }
+
+  popup(text, p, color = '#ffd23a') {
+    this.popups.push({ text, x: p.x - text.length * 4, y: groundY(p.z) - p.y - 62, t: 0.9, color });
+  }
+
+  /** Caméra : suit le ballon, zoome sur les tirs décisifs, reste dans le décor. */
+  updateCamera(match, view, dt) {
+    const b = match.ball;
+    const r = match.rules;
+    let zoom = view.showArrow ? 1.45 : 1.2;
+    let fx = b.x;
+    let fy = groundY(b.z) - b.y * 0.35 - 34;
+    if (match.mode === 'dead' || match.mode === 'over') {
+      zoom = view.showArrow ? 1.3 : 1.2;
+      fx = 300;
+    }
+    const decisive = b.state === 'shot' && (r.phase === 'golden' || r.timeLeft < 8 || b.shot.points === 3);
+    if (decisive) {
+      zoom = 1.75;
+      fx = (b.x + HOOP.x) / 2;
+      fy = groundY(HOOP.z) - HOOP.height + 10;
+    }
+    const minZoom = (VIEW_H * this.aspect) / VIEW_W;
+    zoom = Math.max(zoom, minZoom);
+    const k = 1 - Math.exp(-dt * 5);
+    const c = this.cam;
+    c.zoom += (zoom - c.zoom) * (1 - Math.exp(-dt * 3));
+    c.x += (fx - c.x) * k;
+    c.y += (fy - c.y) * k;
+    const vw = (VIEW_H * this.aspect) / c.zoom;
+    const vh = VIEW_H / c.zoom;
+    c.x = Math.max(vw / 2, Math.min(VIEW_W - vw / 2, c.x));
+    c.y = Math.max(vh / 2, Math.min(VIEW_H - vh / 2, c.y));
+    return { vw, vh };
   }
 
   // ───────────── décor (dessiné une fois) ─────────────
@@ -78,18 +138,13 @@ export class Renderer {
 
   // ───────────── image complète ─────────────
 
-  draw(match, view) {
+  draw(match, view, dt = 1 / 60) {
     const ctx = this.ctx;
     const team = match.teams[HUMAN_TEAM];
     const wanted = `${team.id}|${courtImage(team.id) ? 1 : 0}`;
     if (this.bgKey !== wanted) this.buildBackground(team);
     this.consumeEvents(match);
 
-    ctx.save();
-    if (this.shake > 0) {
-      ctx.translate(Math.round((Math.random() - 0.5) * this.shake * 8), Math.round((Math.random() - 0.5) * this.shake * 8));
-      this.shake = Math.max(0, this.shake - 1 / 30);
-    }
     ctx.drawImage(this.bg, 0, 0);
     this.drawWater(match.time);
 
@@ -110,19 +165,64 @@ export class Renderer {
     for (const it of items) it.draw();
 
     this.drawShotMeter(match);
-    ctx.restore();
+    this.drawPopups();
 
+    // interface, dans sa propre couche
+    const h = this.hctx;
+    h.clearRect(0, 0, this.hudW, VIEW_H);
     if (view.showArrow) {
-      // pendant un vrai match seulement (pas derrière les menus)
+      this.ctx = h;
       this.drawHud(match);
-      this.drawPopups();
       this.drawBanner(match);
+      this.drawPhrase(dt);
+      this.ctx = ctx;
     }
     if (this.flash > 0) {
-      ctx.fillStyle = `rgba(255,240,200,${this.flash * 0.5})`;
-      ctx.fillRect(0, 0, VIEW_W, VIEW_H);
+      h.fillStyle = `rgba(255,240,200,${this.flash * 0.5})`;
+      h.fillRect(0, 0, this.hudW, VIEW_H);
       this.flash = Math.max(0, this.flash - 1 / 15);
     }
+
+    // image finale : le monde vu par la caméra, puis l'interface
+    const { vw, vh } = this.updateCamera(match, view, dt);
+    let sx = this.cam.x - vw / 2;
+    let sy = this.cam.y - vh / 2;
+    if (this.shake > 0) {
+      sx += (Math.random() - 0.5) * this.shake * 6;
+      sy += (Math.random() - 0.5) * this.shake * 6;
+      this.shake = Math.max(0, this.shake - 1 / 30);
+    }
+    sx = Math.max(0, Math.min(VIEW_W - vw, sx));
+    sy = Math.max(0, Math.min(VIEW_H - vh, sy));
+    const o = this.octx;
+    o.imageSmoothingEnabled = false;
+    o.drawImage(this.world, sx, sy, vw, vh, 0, 0, this.canvas.width, this.canvas.height);
+    o.drawImage(this.hud, 0, 0, this.hudW, VIEW_H, 0, 0, this.canvas.width, this.canvas.height);
+  }
+
+  /** Petite phrase du Bassin, en bas au centre. */
+  drawPhrase(dt) {
+    const ph = this.phrase;
+    if (!ph) return;
+    ph.t -= dt;
+    if (ph.t <= 0) {
+      this.phrase = null;
+      return;
+    }
+    const ctx = this.ctx;
+    ctx.font = `8px ${FONT}`;
+    const s = plain(ph.text);
+    const w = ctx.measureText(s).width + 16;
+    const x = Math.round(this.hudW / 2 - w / 2);
+    const y = 46;
+    const k = Math.min(1, (2.6 - ph.t) * 6, ph.t * 4);
+    ctx.globalAlpha = Math.max(0, k);
+    panel(ctx, x, y, w, 18);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    text(ctx, s, this.hudW / 2, y + 10, '#fff3d0');
+    ctx.textBaseline = 'alphabetic';
+    ctx.globalAlpha = 1;
   }
 
   consumeEvents(match) {
@@ -354,12 +454,14 @@ export class Renderer {
     const ctx = this.ctx;
     const r = match.rules;
     ctx.textBaseline = 'middle';
+    // largeur adaptée : on laisse la place du chrono au centre et du bouton pause à droite
+    const PW = Math.min(184, Math.floor((this.hudW - 42 - 84) / 2));
     for (let t = 0; t < 2; t++) {
       const left = t === 0;
-      const px = left ? 6 : VIEW_W - 6 - 184;
-      panel(ctx, px, 4, 184, 20);
+      const px = left ? 6 : this.hudW - 36 - PW;
+      panel(ctx, px, 4, PW, 20);
       const kit = match.kits[t];
-      const sx = left ? px + 6 : px + 184 - 16;
+      const sx = left ? px + 6 : px + PW - 16;
       ctx.fillStyle = INK;
       ctx.fillRect(sx - 1, 8, 12, 12);
       ctx.fillStyle = kit.primary;
@@ -368,13 +470,13 @@ export class Renderer {
       ctx.fillRect(sx, 16, 10, 3);
       ctx.font = `8px ${FONT}`;
       ctx.textAlign = left ? 'left' : 'right';
-      text(ctx, plain(match.teams[t].short), left ? px + 22 : px + 184 - 22, 15, left ? '#ffd23a' : '#f4f0ff');
+      text(ctx, plain(match.teams[t].short), left ? px + 22 : px + PW - 22, 15, left ? '#ffd23a' : '#f4f0ff');
       ctx.font = `16px ${FONT}`;
       ctx.textAlign = left ? 'right' : 'left';
-      text(ctx, String(r.score[t]), left ? px + 180 : px + 4, 15, '#ffd23a');
+      text(ctx, String(r.score[t]), left ? px + PW - 4 : px + 4, 15, '#ffd23a');
     }
     // chrono
-    const cx = VIEW_W / 2;
+    const cx = this.hudW / 2;
     panel(ctx, cx - 38, 2, 76, 24, true);
     ctx.textAlign = 'center';
     if (r.phase === PHASE.GOLDEN) {
@@ -393,7 +495,7 @@ export class Renderer {
     ctx.textBaseline = 'alphabetic';
 
     if (match.clearNeeded && match.ball.state === 'held' && match.ball.holder.team === HUMAN_TEAM) {
-      outlineText(ctx, 'RESSORS DERRIERE LA LIGNE A 3 PTS', VIEW_W / 2, 54, '#ffd23a', 8);
+      outlineText(ctx, 'RESSORS DERRIERE LA LIGNE A 3 PTS', this.hudW / 2, 76, '#ffd23a', 8);
     }
   }
 
@@ -411,13 +513,13 @@ export class Renderer {
     const ctx = this.ctx;
     const k = Math.min(1, (bn.duration - bn.t) * 8);
     const y = 84;
-    const w = Math.round(VIEW_W * k);
+    const w = Math.round(this.hudW * k);
     ctx.fillStyle = 'rgba(27,16,36,0.72)';
-    ctx.fillRect((VIEW_W - w) / 2, y - 15, w, 28);
+    ctx.fillRect((this.hudW - w) / 2, y - 15, w, 28);
     ctx.fillStyle = '#ffd23a';
-    ctx.fillRect((VIEW_W - w) / 2, y - 15, w, 1);
-    ctx.fillRect((VIEW_W - w) / 2, y + 12, w, 1);
-    if (k >= 1) outlineText(ctx, bn.text, VIEW_W / 2, y + 7, '#ffd23a', 16);
+    ctx.fillRect((this.hudW - w) / 2, y - 15, w, 1);
+    ctx.fillRect((this.hudW - w) / 2, y + 12, w, 1);
+    if (k >= 1) outlineText(ctx, bn.text, this.hudW / 2, y + 7, '#ffd23a', 16);
   }
 }
 
