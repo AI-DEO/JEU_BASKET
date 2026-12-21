@@ -1,0 +1,10 @@
+{
+  "name": "basket-du-bassin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Jeu de basket arcade 2 contre 2 du Bassin d'Arcachon",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/*.test.js"
+  }
+}

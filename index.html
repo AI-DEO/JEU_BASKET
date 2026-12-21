@@ -2,18 +2,78 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1020">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Basket du Bassin</title>
-<style>
-  @font-face { font-family: "PressStart"; src: url("assets/fonts/press-start-2p.woff2") format("woff2"); }
-  html, body { margin: 0; height: 100%; background: #2a1a3e; color: #ffd27a; }
-  body { display: flex; align-items: center; justify-content: center; text-align: center;
-         font-family: "PressStart", monospace; background: linear-gradient(#ff8a5b, #c0507a 45%, #2a1a3e); }
-  h1 { font-size: 22px; line-height: 1.6; text-shadow: 3px 3px 0 #2a1a3e; }
-  p { font-size: 12px; color: #fff; }
-</style>
+<link rel="preload" href="assets/fonts/press-start-2p.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <div><h1>Basket du Bassin</h1><p>Bientôt sur vos pontons…</p></div>
+<div id="app">
+  <canvas id="screen" width="480" height="270"></canvas>
+
+  <!-- commandes tactiles -->
+  <div id="controls" hidden>
+    <div id="stick-zone"><div id="stick-base"><div id="stick-knob"></div></div></div>
+    <div id="buttons">
+      <button class="btn" id="btn-shoot" type="button">TIR</button>
+      <button class="btn" id="btn-pass" type="button">PASSE</button>
+      <button class="btn" id="btn-jump" type="button">SAUT</button>
+    </div>
+    <button id="btn-pause" type="button" aria-label="Pause">II</button>
+  </div>
+
+  <!-- écrans -->
+  <section class="screen" id="screen-home">
+    <h1>Basket<br>du Bassin</h1>
+    <p class="sub">2 contre 2 sur les pontons</p>
+    <button class="big" id="go-play" type="button">JOUER</button>
+    <p class="hint">Clavier : flèches, X tir, C passe/contre, Espace saut</p>
+  </section>
+
+  <section class="screen" id="screen-team" hidden>
+    <h2 id="team-title">Choisis ton équipe</h2>
+    <div class="cards" id="team-cards"></div>
+    <div class="row">
+      <button class="small" id="team-back" type="button">Retour</button>
+      <button class="small" id="team-random" type="button" hidden>Au hasard</button>
+    </div>
+  </section>
+
+  <section class="screen" id="screen-level" hidden>
+    <h2>Niveau de l'ordinateur</h2>
+    <div class="levels">
+      <button class="level" data-level="easy" type="button">Touriste en tongs<small>Facile</small></button>
+      <button class="level" data-level="medium" type="button">Habitué du marché<small>Moyen</small></button>
+      <button class="level" data-level="hard" type="button">Ostréiculteur de 5 h du mat'<small>Difficile</small></button>
+    </div>
+    <div class="row"><button class="small" id="level-back" type="button">Retour</button></div>
+  </section>
+
+  <section class="screen overlay" id="screen-pause" hidden>
+    <h2>Pause</h2>
+    <button class="big" id="pause-resume" type="button">Reprendre</button>
+    <div class="row">
+      <button class="small" id="pause-restart" type="button">Recommencer</button>
+      <button class="small" id="pause-quit" type="button">Quitter</button>
+    </div>
+  </section>
+
+  <section class="screen overlay" id="screen-end" hidden>
+    <h2 id="end-title">Victoire !</h2>
+    <p class="score" id="end-score"></p>
+    <table id="end-stats"></table>
+    <p class="quote" id="end-quote"></p>
+    <div class="row">
+      <button class="small" id="end-again" type="button">Rejouer</button>
+      <button class="small" id="end-teams" type="button">Changer d'équipe</button>
+    </div>
+  </section>
+
+  <div id="rotate"><div>↻<br>Tourne ton téléphone<br>à l'horizontale</div></div>
+</div>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>
