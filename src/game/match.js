@@ -8,6 +8,10 @@ import { awayKit } from '../data/teams.js';
 
 export const HUMAN_TEAM = 0;
 
+// Accélération et freinage des joueurs (pixels par seconde au carré).
+const ACCEL = 1100;
+const DECEL = 750;
+
 const NO_INTENT = { mx: 0, mz: 0, shootHeld: false, shootPressed: false, passPressed: false, jumpPressed: false };
 
 export class Match {
@@ -50,6 +54,8 @@ export class Match {
           z: 30 + index * 40,
           y: 0,
           vy: 0,
+          vx: 0,
+          vz: 0,
           facing: 1,
           moving: false,
           state: 'idle', // 'idle' | 'shooting'
@@ -174,6 +180,8 @@ export class Match {
     for (const p of this.players) {
       stepJump(p, dt);
       p.state = 'idle';
+      p.vx = 0;
+      p.vz = 0;
       const s = spots[p.id];
       const dx = s.x - p.x;
       const dz = s.z - p.z;
@@ -216,7 +224,7 @@ export class Match {
     const spots = this.inboundSpots(team);
     for (const p of this.players) {
       Object.assign(p, spots[p.id]);
-      p.y = 0; p.vy = 0; p.state = 'idle'; p.armsUp = 0; p.ai = {};
+      p.y = 0; p.vy = 0; p.vx = 0; p.vz = 0; p.state = 'idle'; p.armsUp = 0; p.ai = {};
       p.facing = 1;
     }
     const carrier = this.players.find((p) => p.team === team && p.index === 0);
@@ -264,20 +272,35 @@ export class Match {
     const hasBall = b.state === 'held' && b.holder === p;
     const onGround = p.y <= 0 && p.vy <= 0;
 
-    // déplacement (pas pendant un tir, pas en l'air)
+    // déplacement avec inertie : on accélère vite, on freine un peu moins vite.
+    // Pas de changement de direction en l'air ni pendant un tir.
     p.moving = false;
     if (p.state !== 'shooting' && onGround) {
       let { mx, mz } = it;
       const len = Math.hypot(mx, mz);
       if (len > 1) { mx /= len; mz /= len; }
-      if (len > 0.15) {
-        const sp = runSpeed(p.stats.speed) * (hasBall ? 0.92 : 1);
-        p.x += mx * sp * dt;
-        p.z += mz * sp * 0.75 * dt;
-        if (Math.abs(mx) > 0.2) p.facing = mx > 0 ? 1 : -1;
-        p.moving = true;
+      const active = len > 0.15;
+      const sp = runSpeed(p.stats.speed) * (hasBall ? 0.92 : 1);
+      const tvx = active ? mx * sp : 0;
+      const tvz = active ? mz * sp * 0.75 : 0;
+      const rate = (active ? ACCEL : DECEL) * dt;
+      const prevVx = p.vx;
+      p.vx += clamp(tvx - p.vx, -rate, rate);
+      p.vz += clamp(tvz - p.vz, -rate * 0.75, rate * 0.75);
+      // changement de direction brutal avec le ballon : crissement de baskets
+      if (hasBall && Math.sign(prevVx) !== Math.sign(p.vx) && Math.abs(prevVx) > sp * 0.5) {
+        this.emit({ type: 'cut', player: p });
       }
+      if (active && Math.abs(mx) > 0.2) p.facing = mx > 0 ? 1 : -1;
+    } else if (p.state === 'shooting') {
+      p.vx = 0;
+      p.vz = 0;
     }
+    if (p.state !== 'shooting') {
+      p.x += p.vx * dt;
+      p.z += p.vz * dt;
+    }
+    p.moving = Math.hypot(p.vx, p.vz) > 12;
 
     if (p.state === 'shooting') {
       p.shotT += dt;
@@ -383,6 +406,7 @@ export class Match {
     Object.assign(b, { state: 'shot', holder: null, x: from.x, z: from.z, y: from.y, ...v });
     b.shot = { team: p.team, shooter: p, points, made, T, t: 0, timing, prob };
     b.lastTeam = p.team;
+    this.lastShooterTeam = p.team;
     this.emit({ type: 'shot', player: p, timing, points });
   }
 
@@ -402,7 +426,10 @@ export class Match {
         b.z = h.z + 0.5;
         const speed = h.moving ? 11 : 7;
         const dribble = Math.abs(Math.cos(this.time * speed)) * 16;
+        const prevY = b.y;
         b.y = shooting ? h.y + 45 : h.y + 3 + dribble;
+        if (!shooting && b.y > prevY && b.dribbleDown) this.emit({ type: 'dribble', player: h });
+        b.dribbleDown = !shooting && b.y < prevY;
         break;
       }
       case 'pass': {
@@ -434,12 +461,15 @@ export class Match {
         break;
       }
       case 'loose':
+      case 'net': {
+        const vy = b.vy;
+        const vx = b.vx;
         stepLooseBall(b, dt);
-        this.tryGrab();
+        if (vy < -60 && b.vy > 0) this.emit({ type: 'bounce', strength: Math.min(1, -vy / 300) });
+        if (vx > 40 && b.vx < 0 && b.x >= HOOP.boardX - 3) this.emit({ type: 'board' });
+        if (b.state === 'loose') this.tryGrab();
         break;
-      case 'net':
-        stepLooseBall(b, dt);
-        break;
+      }
       default:
         break;
     }

@@ -22,6 +22,19 @@ Tourne le téléphone à l'horizontale, choisis ton équipe, l'adversaire (ou «
 
 Règles de la phase 1 : match de 2 minutes, paniers à 2 et 3 points, 12 secondes pour tirer, ballon récupéré en défense à ressortir derrière la ligne à 3 points, prolongation « panier en or » en cas d'égalité.
 
+## Installer sur le téléphone (plein écran)
+
+- **iPhone (Safari)** : Safari ne permet pas le plein écran d'une page web. Ouvre le jeu, touche **Partager** puis **Sur l'écran d'accueil**, puis **Ajouter**. L'icône « Basket Bassin » lance alors le jeu en plein écran, sans barre d'adresse.
+- **Android (Chrome)** : le jeu passe en plein écran et à l'horizontale dès qu'on touche **JOUER**. Pour l'avoir en application, bouton **INSTALLER** de l'accueil, ou menu **⋮** puis **Ajouter à l'écran d'accueil**.
+
+## Ressenti de jeu
+
+- Déplacements avec inertie (accélération, freinage, changement d'appui).
+- Sons synthétisés (dribble, filet, arceau, planche, crissements, sifflet, foule, mouettes), coupables avec le bouton SON.
+- Vibration sur les tirs réussis, contres et interceptions (Android).
+- Ralenti sur les paniers à 3 points, les paniers décisifs et les contres ; « PARFAIT ! » sur un tir bien relâché ; petites phrases du Bassin.
+- Caméra qui suit l'action, zoome sur les tirs décisifs et tremble sur les dunks et les contres.
+
 ## Organisation du code
 
 Aucune dépendance, aucun outil de construction : HTML, CSS et JavaScript (modules ES).
@@ -36,8 +49,14 @@ src/physics/            terrain, sauts, trajectoire et rebonds du ballon
 src/ai/ai.js            l'ordinateur et ses trois niveaux
 src/input/input.js      croix tactile, boutons (pointer events, multitouch) et clavier
 src/render/render.js    dessin en 480 × 270, agrandi sans flou : décor, ponton, panier, interface
+src/audio/audio.js      sons fabriqués en direct (Web Audio), réglage SON mémorisé
+src/feedback.js         événements du match vers sons, vibrations, ralenti et phrases
+src/data/phrases.js     petites phrases du Bassin
 src/render/sprites.js   joueurs dessinés pixel par pixel en code (poses, contour, ombrage)
 src/data/teams.js       les six équipes : noms, couleurs, qualités, terrain
+manifest.webmanifest    application installable (plein écran, horizontal, icônes)
+sw.js                   cache hors ligne (réseau d'abord)
+assets/icons/           icône de l'application (générée avec Nano Banana 2.1)
 assets/fonts/           police Press Start 2P (licence OFL)
 assets/courts/          les six décors du Bassin, générés avec Nano Banana 2.1 (Higgsfield) puis réduits en pixel art 480 × 270
 tests/                  tests automatiques
