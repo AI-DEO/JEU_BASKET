@@ -136,7 +136,7 @@ function chaseLoose(p, m, ai) {
     const tx = b.x + b.vx * 0.25;
     const tz = b.z + b.vz * 0.25;
     const it = intent(moveToward(p, tx, tz, 1));
-    if (myD < 16 && b.y > 26 && b.y < 70 && p.y === 0 && b.vy < 60) it.jumpPressed = true;
+    if (myD < 16 && b.y > 40 && b.y < 85 && p.y === 0 && b.vy < 60) it.jumpPressed = true;
     return it;
   }
   return intent(moveToward(p, HOOP.x - 70, 50));

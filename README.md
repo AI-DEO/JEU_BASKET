@@ -3,7 +3,7 @@
 Jeu de basket arcade **2 contre 2**, vu de côté, à jouer seul contre l'ordinateur **sur téléphone**, avec six équipes du Bassin d'Arcachon.
 Le cahier des charges complet est dans [CAHIER-DES-CHARGES.md](CAHIER-DES-CHARGES.md).
 
-**Où on en est : phase 1, premier match jouable.** Les joueurs sont encore des formes simples ; l'habillage pixel art arrive en phase 3.
+**Où on en est : phase 1 jouable, avec l'habillage pixel art de la phase 3** (sprites animés, six décors du Bassin, panier et tableau de score façon arcade). Les vraies règles (dunk, contres, interceptions avancées) arrivent en phase 2.
 
 ## Jouer
 
@@ -35,9 +35,11 @@ src/game/match.js       le match : joueurs, ballon, tirs, passes, interceptions,
 src/physics/            terrain, sauts, trajectoire et rebonds du ballon
 src/ai/ai.js            l'ordinateur et ses trois niveaux
 src/input/input.js      croix tactile, boutons (pointer events, multitouch) et clavier
-src/render/render.js    dessin en 480 × 270, agrandi sans flou
+src/render/render.js    dessin en 480 × 270, agrandi sans flou : décor, ponton, panier, interface
+src/render/sprites.js   joueurs dessinés pixel par pixel en code (poses, contour, ombrage)
 src/data/teams.js       les six équipes : noms, couleurs, qualités, terrain
 assets/fonts/           police Press Start 2P (licence OFL)
+assets/courts/          les six décors du Bassin, générés avec Nano Banana 2.1 (Higgsfield) puis réduits en pixel art 480 × 270
 tests/                  tests automatiques
 ```
 
