@@ -1,7 +1,7 @@
 // Démarrage, écrans et boucle de jeu à pas de temps fixe.
 import { TEAMS, teamById, randomOpponent } from './data/teams.js';
 import { Match, HUMAN_TEAM } from './game/match.js';
-import { Renderer } from './render/render.js';
+import { Renderer, preloadCourts } from './render/render.js';
 import { Input } from './input/input.js';
 import { VIEW_W, VIEW_H } from './physics/court.js';
 
@@ -249,6 +249,7 @@ function drawIdle(now) {
   renderer.draw(demo, { showArrow: false });
 }
 
+preloadCourts();
 buildCards();
 show('home');
 document.fonts?.load('8px "PressStart"').finally(() => requestAnimationFrame(frame));

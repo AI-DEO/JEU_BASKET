@@ -327,7 +327,7 @@ export class Match {
     b.holder = null;
     b.passTo = mate;
     b.passSpeed = this.teams[p.team].bonus === 'passe' ? 400 : 320;
-    b.y = p.y + 16;
+    b.y = p.y + 22;
     this.emit({ type: 'pass', player: p });
   }
 
@@ -343,7 +343,7 @@ export class Match {
     if (this.rand() < chance) {
       this.rules.addStat(p.team, 'steals');
       c.grabCooldown = 0.5;
-      this.looseBall(c.x + c.facing * 5, c.z, 14, (this.rand() - 0.5) * 160, (this.rand() - 0.5) * 100, 120);
+      this.looseBall(c.x + c.facing * 8, c.z, 16, (this.rand() - 0.5) * 160, (this.rand() - 0.5) * 100, 120);
       this.emit({ type: 'steal', player: p });
       this.setBanner('INTERCEPTÉ !', 0.9);
     }
@@ -364,7 +364,7 @@ export class Match {
       if (this.rand() < blockChance) {
         this.rules.addStat(def.team, 'blocks');
         p.grabCooldown = 0.4;
-        this.looseBall(p.x + 4, p.z, p.y + 26, -110 - this.rand() * 60, (this.rand() - 0.5) * 80, 40);
+        this.looseBall(p.x + 4, p.z, p.y + 42, -110 - this.rand() * 60, (this.rand() - 0.5) * 80, 40);
         this.emit({ type: 'block', player: def });
         this.setBanner('CONTRE !', 0.9);
         return;
@@ -374,7 +374,7 @@ export class Match {
     const stat = points === 3 ? p.stats.shot3 : p.stats.shot2;
     const prob = shotProbability({ distance: dist, stat, timing, defenderDistance: defDist, defenderArmsUp: def && def.armsUp > 0 });
     const made = this.rand() < prob;
-    const from = { x: p.x + 4, z: p.z, y: p.y + 28 };
+    const from = { x: p.x + 4, z: p.z, y: p.y + 45 };
     const to = made
       ? { x: HOOP.x, z: HOOP.z, y: HOOP.height + 1 }
       : { x: HOOP.x + (this.rand() < 0.5 ? -8 : 7), z: HOOP.z + (this.rand() - 0.5) * 10, y: HOOP.height + 2 };
@@ -397,17 +397,19 @@ export class Match {
     switch (b.state) {
       case 'held': {
         const h = b.holder;
-        b.x = h.x + h.facing * 6;
+        const shooting = h.state === 'shooting' || h.y > 0;
+        b.x = h.x + h.facing * (shooting ? 4 : 9);
         b.z = h.z + 0.5;
-        const dribble = h.moving && h.y === 0 ? Math.abs(Math.sin(this.time * 11)) * 10 : 6;
-        b.y = h.state === 'shooting' ? h.y + 30 : h.y + 4 + dribble;
+        const speed = h.moving ? 11 : 7;
+        const dribble = Math.abs(Math.cos(this.time * speed)) * 16;
+        b.y = shooting ? h.y + 45 : h.y + 3 + dribble;
         break;
       }
       case 'pass': {
         const t = b.passTo;
         const tx = t.x + t.facing * 6;
         const tz = t.z;
-        const ty = t.y + 14;
+        const ty = t.y + 20;
         const dx = tx - b.x, dz = tz - b.z, dy = ty - b.y;
         const d = Math.hypot(dx, dz, dy);
         const step = b.passSpeed * dt;
@@ -487,7 +489,7 @@ export class Match {
     for (const p of this.players) {
       if (p.grabCooldown > 0) continue;
       const d = Math.hypot(b.x - p.x, (b.z - p.z) * 1.4);
-      const reach = b.y >= p.y - 2 && b.y <= p.y + 38;
+      const reach = b.y >= p.y - 2 && b.y <= p.y + 48;
       if (d < 12 && reach && d < bestD) { best = p; bestD = d; }
     }
     if (!best) return;
